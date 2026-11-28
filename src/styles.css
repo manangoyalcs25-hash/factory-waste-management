@@ -87,3 +87,21 @@
 .progress-bar-wrap{background:#092224;border-radius:10px;height:8px;overflow:hidden;margin-top:6px}
 .progress-bar{height:100%;background:linear-gradient(90deg,#00c878,#69e89a);border-radius:10px}
 @keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+
+/* Authentication & Login Screen Styles */
+.auth-wrapper{min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 20%,#0c3835 0%,#031719 65%);padding:24px;position:relative;overflow:hidden}
+.auth-wrapper:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 80% 80%,rgba(44,230,130,0.06),transparent 45%);pointer-events:none}
+.auth-card{background:linear-gradient(155deg,#07272b,#04191c);border:1px solid #1a5649;border-radius:18px;width:100%;max-width:460px;padding:36px 32px;box-shadow:0 24px 60px rgba(0,0,0,0.65);position:relative;z-index:1}
+.auth-brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;margin-bottom:26px}
+.auth-logo{width:56px;height:56px;background:rgba(44,230,130,0.12);border:1px solid #2ae780;color:#35e882;border-radius:16px;display:grid;place-items:center}
+.auth-brand h1{margin:0;font-size:22px;color:#fff;letter-spacing:-.4px}
+.auth-brand p{margin:0;font-size:12px;color:#9bb7b1}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:#051b1e;border:1px solid #14443e;border-radius:10px;padding:4px;margin-bottom:22px}
+.auth-tab{padding:8px;border:0;background:transparent;color:#90ada7;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+.auth-tab.active{background:#093b33;color:#46ea8c;box-shadow:0 2px 8px rgba(0,0,0,0.3)}
+.auth-form{display:flex;flex-direction:column;gap:14px}
+.demo-accounts{margin-top:20px;padding-top:18px;border-top:1px solid #14443e;display:flex;flex-direction:column;gap:8px}
+.demo-accounts span{font-size:11px;color:#85a29c;text-align:center;font-weight:600}
+.demo-pills{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.demo-pill{background:#062224;border:1px solid #1b5349;color:#b4cbc7;padding:5px 10px;border-radius:16px;font-size:10px;cursor:pointer;transition:.15s}
+.demo-pill:hover{background:#0c3e34;color:#49ea8c;border-color:#32d480}

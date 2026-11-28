@@ -142,5 +142,25 @@ export const api = {
   async deleteOrder(id: string): Promise<void> {
     const res = await fetch(`${API_BASE}/orders/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Failed to delete order');
+  },
+
+  async login(email: string, password: string): Promise<{ token: string; user: any }> {
+    const res = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    if (!res.ok) throw new Error('Login failed');
+    return res.json();
+  },
+
+  async register(data: { email: string; password: string; name: string; role?: string; companyName?: string; industry?: string }): Promise<{ token: string; user: any }> {
+    const res = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    if (!res.ok) throw new Error('Registration failed');
+    return res.json();
   }
 };

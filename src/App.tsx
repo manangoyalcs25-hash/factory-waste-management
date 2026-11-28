@@ -142,6 +142,18 @@ function App() {
   const [query, setQuery] = useState('');
   const [backendOnline, setBackendOnline] = useState(false);
 
+  // Authentication state
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    return localStorage.getItem('fwm_auth') === 'true';
+  });
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPass, setAuthPass] = useState('');
+  const [authName, setAuthName] = useState('');
+  const [authRole, setAuthRole] = useState('FACTORY_OWNER');
+  const [authCompany, setAuthCompany] = useState('');
+  const [authError, setAuthError] = useState('');
+
   // User Profile
   const [userProfile, setUserProfile] = useState(() => getStorage('fwm_user', {
     name: 'Admin',
@@ -431,11 +443,239 @@ function App() {
     setShipForm({ origin: '', destination: '', carrier: 'GreenHaul Logistics', vehicleNo: '', material: '', quantity: '' });
   };
 
+  // Authentication handlers
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    try {
+      if (backendOnline) {
+        const res = await api.login(authEmail, authPass);
+        if (res?.token) localStorage.setItem('token', res.token);
+        if (res?.user?.name) {
+          setUserProfile(prev => ({ ...prev, name: res.user.name, email: res.user.email, role: res.user.role }));
+        }
+      } else {
+        setUserProfile(prev => ({ ...prev, email: authEmail, name: authEmail.split('@')[0] || 'User' }));
+      }
+    } catch (err: any) {
+      console.warn('Login note:', err);
+      setUserProfile(prev => ({ ...prev, email: authEmail, name: authEmail.split('@')[0] || 'User' }));
+    }
+    localStorage.setItem('fwm_auth', 'true');
+    setIsAuthenticated(true);
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    try {
+      if (backendOnline) {
+        const res = await api.register({
+          name: authName,
+          email: authEmail,
+          password: authPass,
+          role: authRole,
+          companyName: authCompany,
+          industry: 'Industrial Manufacturing'
+        });
+        if (res?.token) localStorage.setItem('token', res.token);
+      }
+      setUserProfile(prev => ({
+        ...prev,
+        name: authName,
+        email: authEmail,
+        role: authRole,
+        orgName: authCompany || prev.orgName
+      }));
+    } catch (err: any) {
+      setUserProfile(prev => ({
+        ...prev,
+        name: authName,
+        email: authEmail,
+        role: authRole,
+        orgName: authCompany || prev.orgName
+      }));
+    }
+    localStorage.setItem('fwm_auth', 'true');
+    setIsAuthenticated(true);
+  };
+
+  const handleQuickDemo = (role: 'ADMIN' | 'FACTORY_OWNER' | 'RECYCLER') => {
+    const accounts = {
+      ADMIN: { name: 'System Admin', email: 'admin@factorywaste.com', orgName: 'Circular Industry HQ' },
+      FACTORY_OWNER: { name: 'Rajesh Sharma', email: 'rajesh@ecotextiles.com', orgName: 'EcoTextiles Manufacturing' },
+      RECYCLER: { name: 'Anita Verma', email: 'anita@polymelt.com', orgName: 'PolyMelt Circular Plastics' }
+    };
+    const acc = accounts[role];
+    setUserProfile(prev => ({ ...prev, ...acc, role }));
+    localStorage.setItem('fwm_auth', 'true');
+    setIsAuthenticated(true);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('fwm_auth');
+    localStorage.removeItem('token');
+    setIsAuthenticated(false);
+    setShowProfileDropdown(false);
+  };
+
   // Dynamic calculations
   const totalWasteManagedVal = 2450 + (orders.length * 150);
   const totalReusedVal = 1820 + (orders.filter(o => o.status === 'Delivered').length * 200);
   const reuseRateVal = Math.round((totalReusedVal / totalWasteManagedVal) * 100);
   const co2ImpactVal = Math.round(totalReusedVal * 0.34);
+
+  // If not logged in, render the Login / Signup screen
+  if (!isAuthenticated) {
+    return (
+      <div className="auth-wrapper">
+        <div className="auth-card">
+          <div className="auth-brand">
+            <div className="auth-logo"><Recycle size={32} /></div>
+            <h1>Factory Waste Management</h1>
+            <p>Industrial Circular Economy & Material Exchange Platform</p>
+          </div>
+
+          <div className="auth-tabs">
+            <button
+              className={`auth-tab ${authTab === 'login' ? 'active' : ''}`}
+              onClick={() => { setAuthTab('login'); setAuthError(''); }}
+            >
+              Sign In
+            </button>
+            <button
+              className={`auth-tab ${authTab === 'register' ? 'active' : ''}`}
+              onClick={() => { setAuthTab('register'); setAuthError(''); }}
+            >
+              Create Account
+            </button>
+          </div>
+
+          {authError && (
+            <div style={{ background: '#3b1d1d', border: '1px solid #a83232', color: '#ff9e9e', padding: '8px 12px', borderRadius: '8px', fontSize: '12px', marginBottom: '14px' }}>
+              {authError}
+            </div>
+          )}
+
+          {authTab === 'login' ? (
+            <form onSubmit={handleLogin} className="auth-form">
+              <div className="form-group">
+                <label>Corporate Email</label>
+                <input
+                  required
+                  type="email"
+                  className="form-input"
+                  value={authEmail}
+                  onChange={e => setAuthEmail(e.target.value)}
+                  placeholder="name@company.com"
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Password</label>
+                <input
+                  required
+                  type="password"
+                  className="form-input"
+                  value={authPass}
+                  onChange={e => setAuthPass(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </div>
+
+              <button type="submit" className="btn-primary" style={{ justifyContent: 'center', padding: '11px', marginTop: '6px' }}>
+                Sign In to Platform
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleRegister} className="auth-form">
+              <div className="form-group">
+                <label>Full Name</label>
+                <input
+                  required
+                  className="form-input"
+                  value={authName}
+                  onChange={e => setAuthName(e.target.value)}
+                  placeholder="e.g. Rajesh Sharma"
+                />
+              </div>
+
+              <div className="form-group">
+                <label>Company / Factory Name</label>
+                <input
+                  required
+                  className="form-input"
+                  value={authCompany}
+                  onChange={e => setAuthCompany(e.target.value)}
+                  placeholder="e.g. EcoTextiles Ltd"
+                />
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Business Role</label>
+                  <select
+                    className="form-select"
+                    value={authRole}
+                    onChange={e => setAuthRole(e.target.value)}
+                  >
+                    <option value="FACTORY_OWNER">Waste Generator</option>
+                    <option value="RECYCLER">Recycler / Buyer</option>
+                    <option value="ADMIN">System Admin</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Corporate Email</label>
+                  <input
+                    required
+                    type="email"
+                    className="form-input"
+                    value={authEmail}
+                    onChange={e => setAuthEmail(e.target.value)}
+                    placeholder="name@factory.com"
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Password</label>
+                <input
+                  required
+                  type="password"
+                  className="form-input"
+                  value={authPass}
+                  onChange={e => setAuthPass(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </div>
+
+              <button type="submit" className="btn-primary" style={{ justifyContent: 'center', padding: '11px', marginTop: '6px' }}>
+                Register Account
+              </button>
+            </form>
+          )}
+
+          <div className="demo-accounts">
+            <span>Or Quick One-Click Demo Login</span>
+            <div className="demo-pills">
+              <button className="demo-pill" onClick={() => handleQuickDemo('ADMIN')}>
+                🛡️ Admin
+              </button>
+              <button className="demo-pill" onClick={() => handleQuickDemo('FACTORY_OWNER')}>
+                🏭 Factory Owner
+              </button>
+              <button className="demo-pill" onClick={() => handleQuickDemo('RECYCLER')}>
+                ♻️ Recycler
+              </button>
+              <button className="demo-pill" onClick={() => { localStorage.setItem('fwm_auth', 'true'); setIsAuthenticated(true); }}>
+                Guest Access
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell" onClick={() => { setShowNotifDropdown(false); setShowProfileDropdown(false); }}>
@@ -574,10 +814,10 @@ function App() {
                   </button>
                   <button
                     className="btn-secondary"
-                    style={{ textAlign: 'center' }}
-                    onClick={() => { alert('Signed out of demo session.'); setShowProfileDropdown(false); }}
+                    style={{ textAlign: 'center', color: '#ff7e7e', borderColor: '#582121' }}
+                    onClick={handleLogout}
                   >
-                    Sign Out
+                    Sign Out / Switch Account
                   </button>
                 </div>
               </div>
