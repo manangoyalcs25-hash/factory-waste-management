@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("FACTORY_OWNER") // ADMIN, FACTORY_OWNER, RECYCLER
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  buyerOrders  Order[] @relation("BuyerOrders")
+  sellerOrders Order[] @relation("SellerOrders")
+}
+
+model Company {
+  id          String   @id @default(uuid())
+  name        String
+  type        String   @default("GENERATOR") // GENERATOR, RECYCLER, BOTH
+  industry    String   // Textile, Plastic, Metal, Chemical, etc.
+  address     String?
+  phone       String?
+  email       String?
+  verified    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  users       User[]
+  inventories MaterialInventory[]
+  wasteLogs   WasteLog[]
+}
+
+model MaterialInventory {
+  id           String   @id @default(uuid())
+  title        String
+  description  String?
+  category     String   // Textile, Plastic, Metal, Paper, Chemical, Other
+  quantity     Float
+  unit         String   @default("kg") // kg, MT
+  pricePerUnit Float    @default(0)
+  status       String   @default("AVAILABLE") // AVAILABLE, RESERVED, SOLD
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  orders       Order[]
+}
+
+model Order {
+  id           String             @id @default(uuid())
+  orderNumber  String             @unique
+  materialName String
+  quantity     Float
+  unit         String             @default("kg")
+  totalPrice   Float              @default(0)
+  status       String             @default("Pending") // Pending, In Transit, Delivered, Cancelled
+  deliveryDate String?
+  notes        String?
+  materialId   String?
+  material     MaterialInventory? @relation(fields: [materialId], references: [id])
+  buyerId      String
+  buyer        User               @relation("BuyerOrders", fields: [buyerId], references: [id])
+  sellerId     String?
+  seller       User?              @relation("SellerOrders", fields: [sellerId], references: [id])
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model WasteLog {
+  id             String   @id @default(uuid())
+  month          String   // Jan, Feb, Mar, etc.
+  year           Int      @default(2026)
+  wasteGenerated Float    // in MT
+  materialReused Float    // in MT
+  co2Saved       Float    // in MT
+  category       String?  // Textile, Plastic, etc.
+  companyId      String?
+  company        Company? @relation(fields: [companyId], references: [id])
+  createdAt      DateTime @default(now())
+}
