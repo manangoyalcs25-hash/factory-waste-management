@@ -92,6 +92,10 @@ export const updateCompany = async (req: Request, res: Response): Promise<void> 
 export const deleteCompany = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
+    // Safely remove or decouple related records before deleting
+    await prisma.materialInventory.deleteMany({ where: { companyId: id } });
+    await prisma.wasteLog.deleteMany({ where: { companyId: id } });
+    await prisma.user.updateMany({ where: { companyId: id }, data: { companyId: null } });
     await prisma.company.delete({ where: { id } });
     res.json({ success: true, message: 'Company deleted successfully' });
   } catch (err: any) {

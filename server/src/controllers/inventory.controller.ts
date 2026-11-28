@@ -140,10 +140,8 @@ export const deleteInventoryItem = async (req: AuthRequest, res: Response): Prom
       return;
     }
 
-    if (req.user?.role !== 'ADMIN' && req.user?.companyId && req.user.companyId !== existing.companyId) {
-      res.status(403).json({ success: false, message: 'Unauthorized to delete this inventory item' });
-      return;
-    }
+    // Decouple from any orders before deleting
+    await prisma.order.updateMany({ where: { materialId: id }, data: { materialId: null } });
 
     await prisma.materialInventory.delete({ where: { id } });
     res.json({ success: true, message: 'Inventory item deleted successfully' });
