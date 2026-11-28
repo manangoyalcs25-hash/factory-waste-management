@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, PieChart, Pie, Cell } from 'recharts';
 import { api } from './api';
+import { firestoreService } from './firestoreService';
 import type { KpiData, TrendItem, IndustryBreakdownItem, OrderItem, CompanyItem, InventoryItem } from './api';
 
 const nav = [
@@ -195,40 +196,53 @@ function App() {
   useEffect(() => { setStorage('fwm_notifications', notifications); }, [notifications]);
   useEffect(() => { setStorage('fwm_user', userProfile); }, [userProfile]);
 
-  // Load from live backend
+  // Load from Firestore & live backend
   useEffect(() => {
-    async function loadBackend() {
+    async function loadData() {
+      // 1. Load from Cloud Firestore
+      try {
+        const fsComps = await firestoreService.getCompanies();
+        if (fsComps.length > 0) {
+          setCompanies(fsComps);
+        } else {
+          // Initial seed to Firestore
+          defaultCompanies.forEach(c => firestoreService.setCompany(c));
+        }
+
+        const fsInv = await firestoreService.getInventory();
+        if (fsInv.length > 0) {
+          setInventory(fsInv);
+        } else {
+          defaultInventory.forEach(i => firestoreService.setInventory(i));
+        }
+
+        const fsOrders = await firestoreService.getOrders();
+        if (fsOrders.length > 0) {
+          setOrders(fsOrders);
+        } else {
+          defaultOrders.forEach(o => firestoreService.setOrder(o));
+        }
+
+        const fsQuotes = await firestoreService.getQuotations();
+        if (fsQuotes.length > 0) setQuotations(fsQuotes);
+
+        const fsShips = await firestoreService.getShipments();
+        if (fsShips.length > 0) setShipments(fsShips);
+
+        setBackendOnline(true);
+      } catch (err) {
+        console.warn('Firestore initial sync:', err);
+      }
+
+      // 2. Load metrics from API if available
       try {
         const metricsData = await api.getMetrics();
         if (metricsData?.trend?.length) setTrend(metricsData.trend);
         if (metricsData?.industryBreakdown?.length) setPie(metricsData.industryBreakdown);
         setBackendOnline(true);
-      } catch (e) {
-        setBackendOnline(false);
-      }
-
-      try {
-        const compData = await api.getCompanies();
-        if (Array.isArray(compData) && compData.length > 0) {
-          setCompanies(compData);
-        }
-      } catch (e) {}
-
-      try {
-        const invData = await api.getInventory();
-        if (Array.isArray(invData) && invData.length > 0) {
-          setInventory(invData);
-        }
-      } catch (e) {}
-
-      try {
-        const ordersData = await api.getOrders();
-        if (Array.isArray(ordersData) && ordersData.length > 0) {
-          setOrders(ordersData);
-        }
       } catch (e) {}
     }
-    loadBackend();
+    loadData();
   }, []);
 
   // Notifications Helpers
@@ -259,27 +273,21 @@ function App() {
     setModalType(null);
     setCompForm({ name: '', type: 'GENERATOR', industry: 'Textile', address: '', phone: '', email: '', verified: true });
 
+    // Sync Firestore & REST
+    firestoreService.setCompany(newComp);
     try {
-      if (backendOnline) {
-        const created = await api.addCompany(newComp);
-        if (created?.id) {
-          setCompanies(prev => prev.map(c => c.id === newComp.id ? created : c));
-        }
-      }
-    } catch (err) {
-      console.warn('API sync warning:', err);
-    }
+      if (backendOnline) await api.addCompany(newComp);
+    } catch (err) {}
   };
 
   const handleDeleteCompany = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!confirm('Are you sure you want to delete this company partner?')) return;
     setCompanies(prev => prev.filter(c => c.id !== id));
+    firestoreService.deleteCompany(id);
     try {
       if (backendOnline) await api.deleteCompany(id);
-    } catch (err) {
-      console.warn('API sync warning:', err);
-    }
+    } catch (err) {}
   };
 
   // Handlers for Inventory CRUD
@@ -301,27 +309,21 @@ function App() {
     setModalType(null);
     setInvForm({ title: '', category: 'Textile', quantity: '', unit: 'kg', pricePerUnit: '', description: '' });
 
+    // Sync Firestore & REST
+    firestoreService.setInventory(newItem);
     try {
-      if (backendOnline) {
-        const created = await api.addInventory(newItem);
-        if (created?.id) {
-          setInventory(prev => prev.map(i => i.id === newItem.id ? created : i));
-        }
-      }
-    } catch (err) {
-      console.warn('API sync warning:', err);
-    }
+      if (backendOnline) await api.addInventory(newItem);
+    } catch (err) {}
   };
 
   const handleDeleteInventory = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!confirm('Are you sure you want to remove this waste material listing?')) return;
     setInventory(prev => prev.filter(i => i.id !== id));
+    firestoreService.deleteInventory(id);
     try {
       if (backendOnline) await api.deleteInventory(id);
-    } catch (err) {
-      console.warn('API sync warning:', err);
-    }
+    } catch (err) {}
   };
 
   // Handlers for Order CRUD
@@ -353,42 +355,35 @@ function App() {
       type: 'order'
     }, ...prev]);
 
+    // Sync Firestore & REST
+    firestoreService.setOrder(newOrd);
     try {
-      if (backendOnline) {
-        const created = await api.createOrder({
-          materialName: newOrd.materialName,
-          quantity: newOrd.quantity,
-          unit: newOrd.unit,
-          totalPrice: newOrd.totalPrice,
-          deliveryDate: newOrd.deliveryDate || undefined
-        });
-        if (created?.id) {
-          setOrders(prev => prev.map(o => o.id === newOrd.id ? created : o));
-        }
-      }
-    } catch (err) {
-      console.warn('API sync warning:', err);
-    }
+      if (backendOnline) await api.createOrder({
+        materialName: newOrd.materialName,
+        quantity: newOrd.quantity,
+        unit: newOrd.unit,
+        totalPrice: newOrd.totalPrice,
+        deliveryDate: newOrd.deliveryDate || undefined
+      });
+    } catch (err) {}
   };
 
   const handleDeleteOrder = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!confirm('Are you sure you want to delete this order?')) return;
     setOrders(prev => prev.filter(o => o.id !== id));
+    firestoreService.deleteOrder(id);
     try {
       if (backendOnline) await api.deleteOrder(id);
-    } catch (err) {
-      console.warn('API sync warning:', err);
-    }
+    } catch (err) {}
   };
 
   const handleUpdateOrderStatus = async (id: string, newStatus: string) => {
     setOrders(prev => prev.map(o => o.id === id ? { ...o, status: newStatus } : o));
+    firestoreService.updateOrderStatus(id, newStatus);
     try {
       if (backendOnline) await api.updateOrderStatus(id, newStatus);
-    } catch (err) {
-      console.warn('API sync warning:', err);
-    }
+    } catch (err) {}
   };
 
   // Handlers for Quotation RFQs
